@@ -1,11 +1,15 @@
 // Thin, locked-down proxy to the Anthropic Messages API. The key stays on the server.
 const MODEL = process.env.FOC_MODEL || "claude-haiku-5-5";
+const GATEWAY_MODEL = process.env.FOC_GATEWAY_MODEL || "anthropic/claude-haiku-5.5";
 const hits = new Map(); // best-effort per-instance rate limit
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+  // Auth: a direct Anthropic key if one is configured, otherwise this project's
+  // Vercel OIDC token through Vercel AI Gateway (no stored secret needed).
   const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return res.status(503).json({ error: "not configured" });
+  const oidc = req.headers["x-vercel-oidc-token"];
+  if (!key && !oidc) return res.status(503).json({ error: "not configured" });
 
   // Same-site requests only.
   const origin = req.headers.origin || "";
@@ -26,13 +30,14 @@ module.exports = async (req, res) => {
   if (JSON.stringify(body).length > 2500000) return res.status(413).json({ error: "too large" });
 
   try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 900, system, messages, tools }),
-    });
+    const direct = Boolean(key);
+    const url = direct ? "https://api.anthropic.com/v1/messages" : "https://ai-gateway.vercel.sh/v1/messages";
+    const headers = { "content-type": "application/json", "anthropic-version": "2023-06-01" };
+    if (direct) headers["x-api-key"] = key; else headers["authorization"] = "Bearer " + oidc;
+    const model = direct ? MODEL : GATEWAY_MODEL;
+    const r = await fetch(url, { method: "POST", headers, body: JSON.stringify({ model, max_tokens: 900, system, messages, tools }) });
     const j = await r.json();
-    if (!r.ok) return res.status(r.status === 429 ? 429 : 502).json({ error: "upstream", detail: j && j.error && j.error.type });
+    if (!r.ok) return res.status(r.status === 429 ? 429 : 502).json({ error: "upstream", status: r.status, detail: j && j.error && (j.error.type || j.error.message) });
     return res.status(200).json({ content: j.content, stop_reason: j.stop_reason });
   } catch (e) {
     return res.status(502).json({ error: "upstream" });

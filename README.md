@@ -11,7 +11,7 @@ It does not book services, contact any company or professional, or access any ac
 
 ## Deploy
 1. Import this repository into Vercel.
-2. Add the environment variable `ANTHROPIC_API_KEY`.
+2. Optional: add the environment variable `ANTHROPIC_API_KEY`. Without it, the function uses the project's Vercel OIDC token through Vercel AI Gateway.
 3. Deploy.
 
 Optional: set `FOC_MODEL` to use a different model.
