@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
   const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
   const now = Date.now();
   const list = (hits.get(ip) || []).filter((t) => now - t < 600000);
-  if (list.length >= Number(process.env.FOC_RATE_LIMIT || 20)) return res.status(429).json({ error: "slow down" });
+  if (list.length >= Number(process.env.FOC_RATE_LIMIT || 300)) return res.status(429).json({ error: "slow down" });
   list.push(now); hits.set(ip, list);
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
