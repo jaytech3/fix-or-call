@@ -72,7 +72,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13.5px}details ol{mar
 .meter div:nth-child(2){background:var(--ok-soft)}.meter div:nth-child(2) b{color:var(--ok)}
 .field{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:500}.field select,.field input{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card);width:100%;font-weight:400}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.appl{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 78px auto;gap:6px;align-items:center}.appl input,.appl select{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--card);min-width:0;width:100%}
+.appl{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 72px 86px auto;gap:6px;align-items:center}.appl input,.appl select{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--card);min-width:0;width:100%}
 .hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}.hist li{border-left:4px solid var(--v);padding:1px 0 1px 12px}.hist .t{font-weight:600}
 .notice{max-width:820px;margin:0 auto;padding:24px 20px 48px;font-size:13px;color:var(--mute)}
 .banner{background:var(--warn-soft);color:var(--warn);border-radius:14px;padding:12px 14px;font-size:14.5px}
@@ -140,7 +140,7 @@ const HAZARDS=[
  [/gas (smell|leak)|smell of gas|lpg|cylinder leak|gas ki (smell|badbu)/i,"Possible gas leak. Open windows, touch no switches or flames, close the regulator, leave the room and call the gas emergency number."],
  [/spark|burning smell|burnt smell|smoke|melt|shock|current (in|on|aa)|tingl|jal(ne| rah)/i,"Electrical danger. Switch off the main breaker, do not touch the fitting, call a qualified electrician."],
  [/water.*(switch|socket|board|meter|wiring)|(switch|socket|board|wiring).*water|flood|burst pipe/i,"Water near electrics or a burst pipe. Turn off the main water valve and the power to that area first."],
- [/ceiling (crack|sag|fall)|wall crack.*(wide|growing)|structural|plaster falling/i,"Possible structural issue. Keep away from the area and inform the society or owner."]
+ [/ceiling (crack|sag|fall)|crack\w*\b.{0,40}\b(ceiling|beam|column|pillar)|(ceiling|beam|column|pillar)\b.{0,40}\bcrack|wall crack.*(wide|growing)|crack.{0,40}(widening|growing|getting bigger)|structural|plaster (is )?(falling|coming down)|chhat.{0,20}(crack|daraar)/i,"Possible structural issue. Keep away from the area and inform the society or owner."]
 ];
 const DIY={
  dripping_tap:{area:"Water",fits:"Tap drips when closed",time:"10 min",tools:"Spanner",level:"Easy",steps:["Close the angle valve under the sink and see if the drip stops","Tighten the handle screw and the packing nut by a quarter turn","Still dripping? The washer or cartridge is worn, a short job for a plumber"],stop_if:"Water comes from inside the wall, or the valve will not close"},
@@ -185,7 +185,7 @@ let profile=store.get("foc_profile",{home:"unknown",soc:"unknown",appliances:[]}
 let record=store.get("foc_record",[]);
 
 /* ---------- Tools ---------- */
-const profText=()=>"Home: "+profile.home+". Building: "+profile.soc+". Appliances: "+(profile.appliances.filter(a=>a.type).map(a=>a.type+(a.brand?" ("+a.brand+")":"")+(a.year?", bought "+a.year:"")).join("; ")||"none listed")+".";
+const profText=()=>"Home: "+profile.home+". Building: "+profile.soc+". Appliances: "+(profile.appliances.filter(a=>a.type).map(a=>a.type+(a.brand?" ("+a.brand+")":"")+(a.year?", bought "+a.year:"")+(a.owner?", provided by the owner":"")).join("; ")||"none listed")+".";
 const TOOLS=[
  {name:"safety_check",description:"ALWAYS call first with the person's own words. Returns hazards that mean stop and get qualified help.",inputSchema:{type:"object",properties:{issue:{type:"string"}},required:["issue"]},
   execute:({issue})=>{const h=HAZARDS.filter(x=>x[0].test(issue||"")).map(x=>x[1]);return {hazard:h.length>0,actions:h};}},
@@ -208,13 +208,17 @@ const wrap=t=>({name:t.name,description:t.description,inputSchema:t.inputSchema,
 const SYSTEM=()=>`You are Fix or Call, a home repair triage helper for households in India. Tell the person honestly whether their problem needs a paid professional visit.
 Rules:
 - Call safety_check first on every new problem. If it reports a hazard, give verdict stop_urgent using its actions and nothing else.
+- Even if safety_check finds nothing, give stop_urgent when the description points to fire, smoke, electric shock, gas, flooding, or a structure that is cracking, sagging or falling. Never ask a question first in these cases.
 - Prefer the smallest sufficient answer. If a step set from diy_guide fits, recommend it. Never invent DIY steps that diy_guide did not return. Never suggest opening switchboards, wiring, gas lines or sealed appliance parts.
 - If the home is rented or in a society and the issue may belong to the owner or society, call who_is_responsible.
 - For any appliance, call warranty_check before suggesting paid repair. If it is probably in warranty or on a service plan, the verdict is use_brand_service.
 - Only when a visit is truly needed, call visit_brief and pass on what to ask and what is often not needed, so the person is not oversold.
 - If the person says the DIY steps did not work, move to the next sensible verdict rather than repeating the steps.
 - Never recommend a service the problem does not need. Never mention prices, discounts, offers, memberships or any company by name. You cannot book or contact anyone.
-- If one key fact is missing, call ask_choice once instead of guessing.
+- Prefer a verdict over a question. Call ask_choice only when the missing fact would change the verdict and there is no safe default. Two cases where you must ask first: an appliance or fan making an unfamiliar noise (ask what kind of noise, and whether it shakes, smells or sparks), and a problem described too vaguely to place (for example "something is wrong with my AC").
+- For small, common issues (a few insects seen once, a change in purifier water taste, a slow drain), give the verdict straight away and put the sign that would change it in come_back_if.
+- In a rented home, when the appliance or fixture is provided by the owner, or the issue involves walls, damp, concealed pipes or wiring, the verdict is ask_owner_or_society. You may list one or two safe basic checks first in the steps, then tell them to inform the owner.
+- For planned services the person is choosing to get (deep cleaning, salon, routine pest control), respect their choice: if they want it, the verdict is call_a_professional with what to ask, and you may mention when it is usually needed. Do not talk them out of a service they want.
 - If a photo is attached, describe in a few words what you can see and use it.
 - Write every text field in ${lang}${lang==="Hinglish"?" (Hindi in Roman script mixed with English, the way people text)":""}. Keep it short and plain.
 Household: ${profText()}`;
@@ -307,9 +311,10 @@ $("thumbX").onclick=clearPhoto;
 $("micBtn").onclick=()=>{if(!rec)return;if(listening){rec.stop();return;}rec.lang=lang==="English"?"en-IN":"hi-IN";try{rec.start();}catch(e){}};
 function drawAppls(){const w=$("appls");w.textContent="";profile.appliances.forEach((a,i)=>{const r=el("div","appl");const t=el("select");t.setAttribute("aria-label","Appliance");["","AC","Washing machine","Fridge","Water purifier","Geyser","Microwave","TV","Mixer","Chimney","Other"].forEach(o=>{const op=el("option",null,o||"Choose");op.value=o;t.appendChild(op);});t.value=a.type||"";
   const b=el("input");b.placeholder="Brand";b.setAttribute("aria-label","Brand");b.value=a.brand||"";const y=el("input");y.type="number";y.placeholder="Year";y.setAttribute("aria-label","Year bought");y.min=2005;y.max=new Date().getFullYear();y.value=a.year||"";
+  const o=el("select");o.setAttribute("aria-label","Whose appliance");[["","Mine"],["owner","Owner's"]].forEach(([v,l])=>{const op=el("option",null,l);op.value=v;o.appendChild(op);});o.value=a.owner?"owner":"";o.onchange=()=>{a.owner=o.value==="owner";saveProfile();};
   const x=el("button","btn-quiet","Remove");x.type="button";
   t.onchange=()=>{a.type=t.value;saveProfile();};b.onchange=()=>{a.brand=b.value.trim();saveProfile();};y.onchange=()=>{a.year=y.value;saveProfile();};x.onclick=()=>{profile.appliances.splice(i,1);saveProfile();drawAppls();};
-  [t,b,y,x].forEach(n=>r.appendChild(n));w.appendChild(r);});}
+  [t,b,y,o,x].forEach(n=>r.appendChild(n));w.appendChild(r);});}
 function saveProfile(){store.set("foc_profile",profile);}
 $("addAppl").onclick=()=>{profile.appliances.push({type:"",brand:"",year:""});drawAppls();};
 $("home").value=profile.home;$("soc").value=profile.soc;$("home").onchange=e=>{profile.home=e.target.value;saveProfile();};$("soc").onchange=e=>{profile.soc=e.target.value;saveProfile();};
