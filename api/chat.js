@@ -35,9 +35,9 @@ module.exports = async (req, res) => {
     const headers = { "content-type": "application/json", "anthropic-version": "2023-06-01" };
     if (direct) headers["x-api-key"] = key; else headers["authorization"] = "Bearer " + oidc;
     const model = direct ? MODEL : GATEWAY_MODEL;
-    const r = await fetch(url, { method: "POST", headers, body: JSON.stringify({ model, max_tokens: 900, system, messages, tools }) });
+    const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(Object.assign({ model, max_tokens: 900, system, messages }, tools.length ? { tools } : {})) });
     const j = await r.json();
-    if (!r.ok) return res.status(r.status === 429 ? 429 : 502).json({ error: "upstream", status: r.status, detail: j && j.error && (j.error.type || j.error.message) });
+    if (!r.ok) return res.status(r.status === 429 ? 429 : 502).json({ error: "upstream", status: r.status, detail: j && j.error && j.error.type, message: j && j.error && String(j.error.message || "").slice(0, 200) });
     return res.status(200).json({ content: j.content, stop_reason: j.stop_reason });
   } catch (e) {
     return res.status(502).json({ error: "upstream" });
