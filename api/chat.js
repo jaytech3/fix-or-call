@@ -34,7 +34,8 @@ module.exports = async (req, res) => {
     const url = direct ? "https://api.anthropic.com/v1/messages" : "https://ai-gateway.vercel.sh/v1/messages";
     const headers = { "content-type": "application/json", "anthropic-version": "2023-06-01" };
     if (direct) headers["x-api-key"] = key; else headers["authorization"] = "Bearer " + oidc;
-    if (direct && process.env.ANTHROPIC_WORKSPACE_ID) headers["anthropic-workspace-id"] = process.env.ANTHROPIC_WORKSPACE_ID;
+    const ws = process.env.ANTHROPIC_WORKSPACE_ID || "wrkspc_0183yAV5Vgt8e4EhJFAdU52r";
+    if (direct && ws) headers["anthropic-workspace-id"] = ws;
     const model = direct ? MODEL : GATEWAY_MODEL;
     const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(Object.assign({ model, max_tokens: 900, system, messages }, tools.length ? { tools } : {})) });
     const j = await r.json();
