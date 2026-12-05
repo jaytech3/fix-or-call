@@ -43,7 +43,7 @@ module.exports = async (req, res) => {
   } else if (body.mode === "ask") {
     const q = String(body.question || "").slice(0, 300); const ev = String(body.evidence || "").slice(0, 12000);
     if (!q) return res.status(400).json({ error: "no question" });
-    system = ASK_SYSTEM; maxTokens = 500; user = "Question: " + q + "\n\nEvidence:\n" + ev;
+    system = ASK_SYSTEM; maxTokens = 1500; user = "Question: " + q + "\n\nEvidence:\n" + ev;
   } else return res.status(400).json({ error: "bad mode" });
 
   try {
@@ -61,6 +61,6 @@ module.exports = async (req, res) => {
       try { out = m ? JSON.parse(m[0]) : []; } catch (e) { out = []; }
       return res.status(200).json({ codes: out });
     }
-    return res.status(200).json({ answer: text });
+    return res.status(200).json({ answer: text, stop: j.stop_reason });
   } catch (e) { return res.status(502).json({ error: "upstream" }); }
 };
